@@ -1,0 +1,57 @@
+{
+  "name": "jsp-taglib-intellisense",
+  "displayName": "jsp-taglib-intellisense",
+  "description": "JSP taglib-based completion for JSTL and Spring form tags",
+  "version": "0.0.2",
+  "publisher": "lucapark",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:jsp",
+    "workspaceContains:**/*.jsp"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "jsp",
+        "aliases": [
+          "JSP",
+          "jsp"
+        ],
+        "extensions": [
+          ".jsp",
+          ".jspf",
+          ".jspx",
+          ".tag",
+          ".tagx"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "test": "npm run compile && mocha --ui tdd \"out/test/**/*.test.js\"",
+    "watch": "tsc -watch -p ./",
+    "lint": "echo \"no lint configured\""
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.19.17",
+    "@types/vscode": "^1.110.0",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2",
+    "eslint": "^9.39.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qlife1146/jsp-taglib-intellisense.git"
+  }
+}
