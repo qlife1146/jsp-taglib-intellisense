@@ -1,19 +1,59 @@
 # jsp-taglib-intellisense
 
-JSP 파일 안의 `taglib` 선언을 읽어서 prefix별 태그 자동완성을 제공합니다.
+`jsp-taglib-intellisense` is a VS Code extension for JSP projects that reads `taglib` declarations and provides prefix-aware tag completion and hover documentation.
+
+It currently ships built-in metadata for JSTL core tags and Spring form tags, including localized hover content in English and Korean.
 
 ## Features
 
-- `jakarta.tags.core` 와 구형 JSTL core URI를 같은 스펙으로 정규화해서 `c:if`, `c:forEach` 등을 추천합니다.
-- `jakarta.tags.core` 는 현재 `catch`, `choose`, `if`, `import`, `forEach`, `forTokens`, `out`, `otherwise`, `param`, `redirect`, `remove`, `set`, `url`, `when` 전체 태그를 제공합니다.
-- `http://www.springframework.org/tags/form` 는 현재 `button`, `checkbox`, `checkboxes`, `errors`, `form`, `hidden`, `input`, `label`, `option`, `options`, `password`, `radiobutton`, `radiobuttons`, `select`, `textarea` 전체 태그를 제공합니다.
-- `<%@ ... %>` 와 `<jsp:directive.taglib ... />` 에서 taglib 선언 스니펫, `uri`, `prefix` 값도 자동완성합니다.
-- 현재 파일뿐 아니라 static include인 `<%@ include file="..." %>` 와 `<jsp:directive.include ... />` 까지 따라가며 선언된 taglib를 수집합니다.
-- `<c:` 처럼 실제 태그 시작 문맥에서만 추천하도록 제한해 일반 텍스트 오탐을 줄입니다.
-- `.jsp`, `.jspf`, `.jspx`, `.tag`, `.tagx` 파일을 `jsp` 언어로 인식하도록 등록합니다.
+- Normalizes `jakarta.tags.core` and legacy JSTL core URIs into the same built-in tag set.
+- Supports all built-in JSTL core tags:
+  `catch`, `choose`, `if`, `import`, `forEach`, `forTokens`, `out`, `otherwise`, `param`, `redirect`, `remove`, `set`, `url`, `when`
+- Supports all built-in Spring form tags:
+  `button`, `checkbox`, `checkboxes`, `errors`, `form`, `hidden`, `input`, `label`, `option`, `options`, `password`, `radiobutton`, `radiobuttons`, `select`, `textarea`
+- Completes taglib directives in both classic JSP syntax (`<%@ taglib ... %>`) and XML syntax (`<jsp:directive.taglib ... />`).
+- Completes `uri` and `prefix` values while authoring taglib directives.
+- Follows static includes such as `<%@ include file="..." %>` and `<jsp:directive.include ... />` to collect declared taglibs across related files.
+- Restricts completions to real tag-opening contexts such as `<c:` to avoid noisy suggestions in plain text.
+- Registers `.jsp`, `.jspf`, `.jspx`, `.tag`, and `.tagx` as JSP-related files for activation.
+- Shows hover documentation on supported tag names with:
+  `Y` / `N` required flags, default values, attribute descriptions, and per-tag notes when available
+- Adapts hover documentation to the VS Code UI language:
+  Korean UI shows Korean content, English UI shows English content
+
+## Version History
+
+### 0.1.1
+
+- Added English/Korean localized hover documentation based on the VS Code UI language.
+- Changed required attribute indicators in hover tables to `Y` / `N`.
+- Updated release notes and project documentation for the `0.1.1` release.
+
+### 0.1.0
+
+- Added hover documentation for supported tag names.
+- Added per-tag attribute tables with required flags, default values, and descriptions.
+- Updated project documentation to reflect the current feature set.
+
+### 0.0.2
+
+- Initial public release.
+- Added prefix-based tag completion for JSTL core tags.
+- Added prefix-based tag completion for Spring form tags.
+- Added taglib directive completion for both classic JSP and XML directive syntax.
+- Added static include traversal for taglib collection.
+- Added JSP-related file extension registration.
 
 ## Known Limitations
 
-- runtime include인 `<jsp:include ...>` 는 해석하지 않습니다.
-- 현재는 URI 기반 JSTL core, Spring form 태그만 내장 메타데이터를 제공합니다.
-- `tagdir` 기반 custom tag 자동완성은 아직 지원하지 않습니다.
+- Runtime includes such as `<jsp:include ...>` are not resolved.
+- Built-in metadata is currently limited to URI-based JSTL core tags and Spring form tags.
+- `tagdir`-based custom tag completion is not supported yet.
+
+## Development
+
+```bash
+npm test
+```
+
+This runs the TypeScript compile step and the current unit test suite.

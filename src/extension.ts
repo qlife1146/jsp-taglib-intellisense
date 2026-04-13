@@ -5,15 +5,22 @@ import {
   buildTaglibDirective,
   collectTaglibs,
   findTaglibDirectiveInsertOffset,
+  findTagNameAtOffset,
   getBuiltinTaglibDefinitionByUri,
   getBuiltinTaglibDefinitions,
+  getTagSpec,
   getTagSpecsForTaglib,
   inferPreferredTaglibDirectiveStyle,
   isJspLikePath,
+  localizeText,
   parseTagCompletionContext,
   parseTaglibDirectiveCompletionContext,
+  renderTagDocumentation,
+  resolveLocale,
   resolveTagCompletionTaglib,
   type BuiltinTaglibDefinition,
+  type TagSpec,
+  type SupportedLocale,
   type TaglibDirectiveCompletionContext,
 } from "./taglib";
 
@@ -27,7 +34,7 @@ const DOCUMENT_SELECTOR: vscode.DocumentSelector = [
 ];
 
 export function activate(context: vscode.ExtensionContext) {
-  const provider = vscode.languages.registerCompletionItemProvider(
+  const completionProvider = vscode.languages.registerCompletionItemProvider(
     DOCUMENT_SELECTOR,
     {
       async provideCompletionItems(document, position) {
@@ -35,11 +42,13 @@ export function activate(context: vscode.ExtensionContext) {
           return [];
         }
 
+        const locale = getCurrentLocale();
+
         const lineText = document.lineAt(position).text;
         const linePrefix = lineText.slice(0, position.character);
         const directiveContext = parseTaglibDirectiveCompletionContext(linePrefix);
         if (directiveContext) {
-          return provideTaglibDirectiveCompletions(directiveContext, position);
+          return provideTaglibDirectiveCompletions(directiveContext, position, locale);
         }
 
         const completionContext = parseTagCompletionContext(linePrefix);
@@ -77,12 +86,12 @@ export function activate(context: vscode.ExtensionContext) {
           item.filterText = `${typedPrefix}:${tag.name}`;
           item.sortText = `000_${tag.name}`;
           item.detail = resolvedTaglib.shouldInsertDirective
-            ? `${typedPrefix}:${tag.name} (${taglib.uri}, adds taglib directive)`
+            ? `${typedPrefix}:${tag.name} (${taglib.uri}, ${
+                locale === "ko" ? "taglib 지시어 추가" : "adds taglib directive"
+              })`
             : `${typedPrefix}:${tag.name} (${taglib.uri})`;
           item.documentation = new vscode.MarkdownString(
-            taglib.canonicalUri === taglib.uri
-              ? `${tag.description ?? "JSP tag"}\n\nURI: \`${taglib.uri}\``
-              : `${tag.description ?? "JSP tag"}\n\nURI: \`${taglib.uri}\`\nCanonical: \`${taglib.canonicalUri}\``,
+            buildTagSummaryDocumentation(taglib, tag, locale),
           );
 
           item.insertText = new vscode.SnippetString(
@@ -111,7 +120,52 @@ export function activate(context: vscode.ExtensionContext) {
     "'",
   );
 
-  context.subscriptions.push(provider);
+  const hoverProvider = vscode.languages.registerHoverProvider(
+    DOCUMENT_SELECTOR,
+    {
+      async provideHover(document, position) {
+        if (!isJspDocument(document)) {
+          return undefined;
+        }
+
+        const locale = getCurrentLocale();
+
+        const lineText = document.lineAt(position.line).text;
+        const tagMatch = findTagNameAtOffset(lineText, position.character);
+        if (!tagMatch) {
+          return undefined;
+        }
+
+        const taglibs = await loadTaglibsForDocument(document);
+        const resolvedTaglib = resolveTagCompletionTaglib(tagMatch.prefix, taglibs);
+        if (!resolvedTaglib) {
+          return undefined;
+        }
+
+        const tag = getTagSpec(resolvedTaglib.taglib, tagMatch.tagName);
+        if (!tag) {
+          return undefined;
+        }
+
+        const markdown = new vscode.MarkdownString(
+          renderTagDocumentation(
+            resolvedTaglib.taglib,
+            tag,
+            tagMatch.prefix,
+            locale,
+          ),
+        );
+        const range = new vscode.Range(
+          new vscode.Position(position.line, tagMatch.start),
+          new vscode.Position(position.line, tagMatch.end),
+        );
+
+        return new vscode.Hover(markdown, range);
+      },
+    },
+  );
+
+  context.subscriptions.push(completionProvider, hoverProvider);
 }
 
 export function deactivate() {}
@@ -157,6 +211,7 @@ async function readTextFromWorkspace(
 function provideTaglibDirectiveCompletions(
   context: TaglibDirectiveCompletionContext,
   position: vscode.Position,
+  locale: SupportedLocale,
 ): vscode.CompletionItem[] {
   switch (context.kind) {
     case "directiveName":
@@ -164,6 +219,7 @@ function provideTaglibDirectiveCompletions(
         createDirectiveSnippetItem(
           context,
           taglib,
+          locale,
           new vscode.Range(
             position.translate(0, -context.typedText.length),
             position,
@@ -173,18 +229,19 @@ function provideTaglibDirectiveCompletions(
       );
     case "directiveAttributes":
       return getBuiltinTaglibDefinitions().map((taglib, index) =>
-        createDirectiveAttributesItem(context, taglib, position, index),
+        createDirectiveAttributesItem(context, taglib, position, index, locale),
       );
     case "uriValue":
-      return createDirectiveUriItems(context, position);
+      return createDirectiveUriItems(context, position, locale);
     case "prefixValue":
-      return createDirectivePrefixItems(context, position);
+      return createDirectivePrefixItems(context, position, locale);
   }
 }
 
 function createDirectiveSnippetItem(
   context: Extract<TaglibDirectiveCompletionContext, { kind: "directiveName" }>,
   taglib: BuiltinTaglibDefinition,
+  locale: SupportedLocale,
   range: vscode.Range,
   index: number,
 ): vscode.CompletionItem {
@@ -201,7 +258,7 @@ function createDirectiveSnippetItem(
   item.sortText = `000_${String(index).padStart(2, "0")}_${taglib.defaultPrefix}`;
   item.detail = `${taglib.defaultPrefix} -> ${taglib.canonicalUri}`;
   item.documentation = new vscode.MarkdownString(
-    `${taglib.description}\n\nURI: \`${taglib.canonicalUri}\``,
+    `${localizeText(taglib.description, locale)}\n\nURI: \`${taglib.canonicalUri}\``,
   );
 
   return item;
@@ -215,6 +272,7 @@ function createDirectiveAttributesItem(
   taglib: BuiltinTaglibDefinition,
   position: vscode.Position,
   index: number,
+  locale: SupportedLocale,
 ): vscode.CompletionItem {
   const item = new vscode.CompletionItem(
     `${taglib.defaultPrefix} taglib`,
@@ -228,7 +286,7 @@ function createDirectiveAttributesItem(
   item.sortText = `000_${String(index).padStart(2, "0")}_${taglib.defaultPrefix}`;
   item.detail = `${taglib.defaultPrefix} -> ${taglib.canonicalUri}`;
   item.documentation = new vscode.MarkdownString(
-    `${taglib.description}\n\nURI: \`${taglib.canonicalUri}\``,
+    `${localizeText(taglib.description, locale)}\n\nURI: \`${taglib.canonicalUri}\``,
   );
 
   return item;
@@ -237,6 +295,7 @@ function createDirectiveAttributesItem(
 function createDirectiveUriItems(
   context: Extract<TaglibDirectiveCompletionContext, { kind: "uriValue" }>,
   position: vscode.Position,
+  locale: SupportedLocale,
 ): vscode.CompletionItem[] {
   const range = new vscode.Range(
     position.translate(0, -context.typedText.length),
@@ -259,7 +318,9 @@ function createDirectiveUriItems(
       ).padStart(2, "0")}_${uri}`;
       item.detail = `${taglib.defaultPrefix} prefix`;
       item.documentation = new vscode.MarkdownString(
-        `${taglib.description}\n\nCanonical URI: \`${taglib.canonicalUri}\``,
+        `${localizeText(taglib.description, locale)}\n\n${
+          locale === "ko" ? "정규 URI" : "Canonical URI"
+        }: \`${taglib.canonicalUri}\``,
       );
       item.preselect = Boolean(
         preferredPrefix && preferredPrefix === taglib.defaultPrefix && uriIndex === 0,
@@ -273,6 +334,7 @@ function createDirectiveUriItems(
 function createDirectivePrefixItems(
   context: Extract<TaglibDirectiveCompletionContext, { kind: "prefixValue" }>,
   position: vscode.Position,
+  locale: SupportedLocale,
 ): vscode.CompletionItem[] {
   const range = new vscode.Range(
     position.translate(0, -context.typedText.length),
@@ -299,7 +361,7 @@ function createDirectivePrefixItems(
     item.sortText = `000_${String(index).padStart(2, "0")}_${taglib.defaultPrefix}`;
     item.detail = taglib.canonicalUri;
     item.documentation = new vscode.MarkdownString(
-      `${taglib.description}\n\nURI: \`${taglib.canonicalUri}\``,
+      `${localizeText(taglib.description, locale)}\n\nURI: \`${taglib.canonicalUri}\``,
     );
     item.preselect = preferredTaglib?.canonicalUri === taglib.canonicalUri;
 
@@ -361,4 +423,28 @@ function createMissingTaglibDirectiveEdit(
   const directiveText = `${buildTaglibDirective(style, prefix, uri)}${newline}`;
 
   return vscode.TextEdit.insert(insertPosition, directiveText);
+}
+
+function getCurrentLocale(): SupportedLocale {
+  return resolveLocale(vscode.env.language);
+}
+
+function buildTagSummaryDocumentation(
+  taglib: { uri: string; canonicalUri: string },
+  tag: Pick<TagSpec, "description">,
+  locale: SupportedLocale,
+): string {
+  const description = localizeText(
+    tag.description,
+    locale,
+    locale === "ko" ? "JSP 태그" : "JSP tag",
+  );
+
+  if (taglib.canonicalUri === taglib.uri) {
+    return `${description}\n\nURI: \`${taglib.uri}\``;
+  }
+
+  return `${description}\n\nURI: \`${taglib.uri}\`\n${
+    locale === "ko" ? "정규 URI" : "Canonical URI"
+  }: \`${taglib.canonicalUri}\``;
 }

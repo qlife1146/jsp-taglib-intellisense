@@ -4,13 +4,17 @@ import {
   buildTagCompletionInsertText,
   buildTaglibDirective,
   collectTaglibs,
+  findTagNameAtOffset,
   findTaglibDirectiveInsertOffset,
   getBuiltinTaglibDefinitions,
+  getTagSpec,
   getTagSpecsForTaglib,
   inferPreferredTaglibDirectiveStyle,
   parseJspFileMetadata,
   parseTagCompletionContext,
   parseTaglibDirectiveCompletionContext,
+  resolveLocale,
+  renderTagDocumentation,
   resolveIncludeTarget,
   resolveTagCompletionTaglib,
 } from "../taglib";
@@ -74,6 +78,24 @@ suite("Taglib Support", () => {
     assert.strictEqual(parseTagCompletionContext("</c:"), undefined);
   });
 
+  test("finds tag names for hover ranges in opening and closing tags", () => {
+    assert.deepStrictEqual(findTagNameAtOffset('<c:forEach items="${items}">', 4), {
+      prefix: "c",
+      tagName: "forEach",
+      start: 1,
+      end: 10,
+      isClosingTag: false,
+    });
+    assert.deepStrictEqual(findTagNameAtOffset("</form:select>", 8), {
+      prefix: "form",
+      tagName: "select",
+      start: 2,
+      end: 13,
+      isClosingTag: true,
+    });
+    assert.strictEqual(findTagNameAtOffset("<div>", 2), undefined);
+  });
+
   test("builds tag completion text with or without a typed opening bracket", () => {
     const forEachTag = getTagSpecsForTaglib({
       prefix: "c",
@@ -94,6 +116,62 @@ suite("Taglib Support", () => {
       buildTagCompletionInsertText({ name: "custom" }, "demo", false),
       "<demo:custom",
     );
+  });
+
+  test("renders hover documentation with attribute tables", () => {
+    const forEachTag = getTagSpec(
+      {
+        prefix: "c",
+        uri: "jakarta.tags.core",
+        canonicalUri: "jakarta.tags.core",
+      },
+      "forEach",
+    );
+
+    assert.ok(forEachTag);
+
+    const documentation = renderTagDocumentation(
+      {
+        prefix: "c",
+        uri: "jakarta.tags.core",
+        canonicalUri: "jakarta.tags.core",
+      },
+      forEachTag,
+    );
+
+    assert.match(documentation, /\*\*`c:forEach`\*\*/);
+    assert.match(documentation, /\| Attribute \| Required \| Default \| Description \|/);
+    assert.match(documentation, /\| `items` \| N \| - \|/);
+    assert.match(documentation, /\| `step` \| N \| `1` \|/);
+    assert.match(documentation, /`varStatus`/);
+  });
+
+  test("renders hover documentation in Korean when locale is ko", () => {
+    const forEachTag = getTagSpec(
+      {
+        prefix: "c",
+        uri: "jakarta.tags.core",
+        canonicalUri: "jakarta.tags.core",
+      },
+      "forEach",
+    );
+
+    assert.ok(forEachTag);
+
+    const documentation = renderTagDocumentation(
+      {
+        prefix: "c",
+        uri: "jakarta.tags.core",
+        canonicalUri: "jakarta.tags.core",
+      },
+      forEachTag,
+      "c",
+      resolveLocale("ko-KR"),
+    );
+
+    assert.match(documentation, /\| 속성 \| 필수 \| 기본값 \| 설명 \|/);
+    assert.match(documentation, /\| `step` \| N \| `1` \| 반복 시 건너뛸 간격입니다\./);
+    assert.match(documentation, /컬렉션을 반복 순회합니다\./);
   });
 
   test("detects taglib declaration completion contexts", () => {
