@@ -2,7 +2,7 @@
   "name": "jsp-taglib-intellisense",
   "displayName": "jsp-taglib-intellisense",
   "description": "JSP taglib-based completion for JSTL and Spring form tags",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "lucapark",
   "engines": {
     "vscode": "^1.110.0"

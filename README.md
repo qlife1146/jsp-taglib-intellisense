@@ -1,5 +1,7 @@
 # jsp-taglib-intellisense
 
+For the Korean version of this document, see [README.ko.md](README.ko.md).
+
 `jsp-taglib-intellisense` is a VS Code extension for JSP projects that reads `taglib` declarations and provides prefix-aware tag completion and hover documentation.
 
 It currently ships built-in metadata for JSTL core tags and Spring form tags, including localized hover content in English and Korean.

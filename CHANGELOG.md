@@ -2,6 +2,8 @@
 
 All notable changes to `jsp-taglib-intellisense` are documented in this file.
 
+For the Korean version of this document, see [CHANGELOG.ko.md](CHANGELOG.ko.md).
+
 ## [0.1.1] - 2026-04-13
 
 ### Added
